@@ -9,5 +9,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/browse?category=stays",
     "/browse?category=hotels",
     "/browse?category=leases",
+    "/browse?category=colleges",
   ].map((path) => ({ url: new URL(path, baseUrl).toString() }));
 }

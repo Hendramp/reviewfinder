@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { listingUrl, normalizeAddress } from "@/lib/normalize";
 import { createClient } from "@/lib/supabase/server";
 import { isUsernameUniqueViolation, USERNAME_PATTERN } from "@/lib/username";
-import type { ReportReason, SubjectKind } from "@/lib/types";
+import type { CampusStatus, CollegeHousingType, ReportReason, SubjectKind } from "@/lib/types";
 
 export type SelectedTag = { id: number; note: string };
 
@@ -73,16 +73,25 @@ export async function submitReviewReport(input: { reviewId: string; reason: Repo
   return { error: null };
 }
 
-export async function updateSubjectDetails(input: { subjectId: string; kind: SubjectKind; hostName: string; hostUsername: string; phone: string; sourceUrl: string }) {
+export async function updateSubjectDetails(input: { subjectId: string; kind: SubjectKind; hostName: string; hostUsername: string; phone: string; sourceUrl: string; collegeHousingType: CollegeHousingType | null; campusStatus: CampusStatus | null }) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Sign in to continue." };
   const sourceUrl = listingUrl(input.sourceUrl);
   if (input.sourceUrl.trim() && !sourceUrl) return { error: "Enter a valid listing URL." };
+  const housingType = input.kind === "dorm" ? "dorm" : input.kind === "campus_apartment" ? "apartment" : null;
+  if (housingType && input.collegeHousingType !== housingType) return { error: "The campus housing type does not match the selected category." };
+  if (input.kind === "campus_apartment" && input.campusStatus !== "on" && input.campusStatus !== "off") return { error: "Choose whether the apartment is on or off campus." };
+  if (input.kind === "dorm" && input.campusStatus !== null) return { error: "Dorm halls do not have an on/off-campus apartment setting." };
   const details = {
     ...(input.kind === "stay" ? { host_name: input.hostName || null, host_username: input.hostUsername || null } : {}),
     phone: input.phone || null,
     source_url: sourceUrl,
+    ...(housingType ? {
+      college_housing_type: housingType,
+      campus_status: input.kind === "campus_apartment" ? input.campusStatus : null,
+      place_type: null,
+    } : {}),
   };
   const { error } = await supabase.from("subjects").update(details).eq("id", input.subjectId);
   return { error: error?.message ?? null };

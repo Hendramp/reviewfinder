@@ -1,5 +1,5 @@
 # Unfilteredpillowtalk
-Real reviews with photo proof for stays (Airbnb, Vrbo, and Furnished Finder), hotels, and leases of any term length.
+Real reviews with photo proof for stays (Airbnb, Vrbo, and Furnished Finder), hotels, leases of any term length, and college dorm halls and apartments.
 
 ## Run locally
 
@@ -11,3 +11,5 @@ Real reviews with photo proof for stays (Airbnb, Vrbo, and Furnished Finder), ho
 6. Run `npm run dev`.
 
 The app does not automatically migrate database tables. Apply `supabase/migrations/20261113180604_optional_review_details.sql` to the existing Supabase project before deploying these review form changes. The app expects the existing schema and RLS policies, including generated `subjects.name_key` and `subjects.address_key` columns with a unique index on `(kind, name_key, address_key)`. Hotels and leases require a place name and address. Stays require their original listing URL; names and addresses are optional, and unnamed stays use the platform name from the URL as their display name. Place type, stay length, stay/nightly cost, lease length, and monthly lease cost are optional. `tags` is read-only under the supplied contract, so creating a new tag from the “Other” control will be rejected by RLS until an authorized tag-creation policy exists; no service-role bypass is used for it.
+
+Apply `supabase/migrations/20261128172000_college_housing.sql` to enable the Colleges & Universities category. Existing `dorm` and `campus_apartment` subject kinds are retained and mapped to their housing type. New campus apartment reviews require an on/off-campus selection.

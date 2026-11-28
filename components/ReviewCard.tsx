@@ -19,13 +19,18 @@ export default function ReviewCard({ review, subject, photos, tags = [], bodyLim
     review.monthly_cost !== null ? `$${review.monthly_cost.toLocaleString("en-US")} per month` : null,
     review.lease_months !== null ? `${review.lease_months}-month lease` : null,
   ].filter(Boolean).join(" · ") : "";
+  const campusDetails = subject?.kind === "dorm"
+    ? "Campus dorm hall"
+    : subject?.kind === "campus_apartment"
+      ? `Campus apartment${subject.campus_status ? ` · ${subject.campus_status} campus` : ""}`
+      : "";
   return <article id={`review-${review.id}`} className="review-card min-w-0 max-w-full">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-3"><StarRating value={review.rating} /><span className="text-xs text-[var(--muted)]">{formatDate(review.visit_date ?? review.created_at)}</span></div>
       {review.rating === 0 && <span className="rounded-sm bg-[var(--accent-soft)] px-2 py-1 text-[10px] font-bold uppercase text-[var(--danger)]">0 stars</span>}
     </div>
     {subject && <Link href={`/s/${subject.id}`} className="mt-2 inline-block max-w-full break-words text-sm font-semibold text-[var(--green)] [overflow-wrap:anywhere]">{subject.display_name}</Link>}
-    {(stayDetails || leaseDetails) && <p className="mt-1 text-xs text-[var(--muted)]">{stayDetails || leaseDetails}</p>}
+    {(stayDetails || leaseDetails || campusDetails) && <p className="mt-1 text-xs text-[var(--muted)]">{stayDetails || leaseDetails || campusDetails}</p>}
     {body && <p className="my-3 min-w-0 break-words whitespace-pre-wrap text-[15px] leading-7 [overflow-wrap:anywhere]">{body}</p>}
     {tags.length > 0 && <div className="mb-3 flex min-w-0 flex-wrap items-start gap-2">{tags.map((tag) => <TagChip key={`${tag.label}-${tag.note ?? ""}`} label={tag.label} selected={false} sentiment={tag.sentiment} detail={tag.note} />)}</div>}
     <PhotoGrid photos={photos} />

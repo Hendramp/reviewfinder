@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/client";
 import { listingUrl, nameSimilarity } from "@/lib/normalize";
 import { searchSubjects, upsertSubject, type SubjectMatch } from "@/lib/subjects";
 import PhoneInput from "react-phone-number-input";
-import type { Media, Review, Subject, SubjectKind, Tag } from "@/lib/types";
+import type { CampusStatus, CollegeHousingType, Media, Review, Subject, SubjectKind, Tag } from "@/lib/types";
 
 type ExistingTag = { id: number; label: string; note: string | null };
 type PhotoDraft = { id: string; storageKey: string; width: number; height: number; preview: string };
@@ -36,13 +36,27 @@ type ReviewDraft = {
   nightlyCost: string;
   monthlyCost: string;
   leaseMonths: string;
+  campusStatus: CampusStatus | null;
   otherSelected: boolean;
   otherLabel: string;
   otherNote: string;
   reviewId: string | undefined;
   dirty: boolean;
 };
-const kinds: { value: SubjectKind; label: string }[] = [{ value: "stay", label: "Stays" }, { value: "hotel", label: "Hotels" }, { value: "lease", label: "Leases" }];
+const kinds: { value: SubjectKind; label: string }[] = [
+  { value: "stay", label: "Stays" },
+  { value: "hotel", label: "Hotels" },
+  { value: "lease", label: "Leases" },
+  { value: "dorm", label: "Campus dorm halls" },
+  { value: "campus_apartment", label: "Campus apartments" },
+];
+const kindLabels: Record<SubjectKind, string> = {
+  stay: "Stays",
+  hotel: "Hotels",
+  lease: "Leases",
+  dorm: "Campus dorm halls",
+  campus_apartment: "Campus apartments",
+};
 const areaTagSlugs = new Set(["quiet-neighborhood", "city", "farms", "suburbs", "other-area"]);
 const areaTagLabels = new Set(["quiet neighborhood", "city", "farms", "suburbs", "other area"]);
 const leaseTagGroups = [
@@ -59,6 +73,17 @@ function getLeaseTagGroup(tag: Tag) {
 
 function isAreaTag(tag: Tag) {
   return areaTagSlugs.has(tag.slug) || areaTagLabels.has(tag.label.toLowerCase());
+}
+
+function getCollegeHousingType(kind: SubjectKind | undefined): CollegeHousingType | null {
+  return kind === "dorm" ? "dorm" : kind === "campus_apartment" ? "apartment" : null;
+}
+
+function CampusStatusSelector({ value, onChange }: { value: CampusStatus | null; onChange: (value: CampusStatus) => void }) {
+  return <fieldset className="grid gap-2"><legend className="text-sm font-semibold">Was this apartment on or off campus?</legend><div className="flex gap-3">
+    <label className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3 text-sm ${value === "on" ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted)]"}`}><input type="radio" name="campus-status" value="on" checked={value === "on"} onChange={() => onChange("on")} />On campus</label>
+    <label className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3 text-sm ${value === "off" ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted)]"}`}><input type="radio" name="campus-status" value="off" checked={value === "off"} onChange={() => onChange("off")} />Off campus</label>
+  </div></fieldset>;
 }
 
 async function compressPhoto(file: File): Promise<{ blob: Blob; width: number; height: number }> {
@@ -97,6 +122,7 @@ export default function WriteForm({ input = "", initialSubject, initialReview, i
     nightlyCost: initialReview?.nightly_cost?.toString() ?? "",
     monthlyCost: initialReview?.monthly_cost?.toString() ?? "",
     leaseMonths: initialReview?.lease_months?.toString() ?? "",
+    campusStatus: initialSubject?.campus_status ?? null,
     otherSelected: false,
     otherLabel: "",
     otherNote: "",
@@ -200,7 +226,7 @@ export default function WriteForm({ input = "", initialSubject, initialReview, i
   useEffect(() => () => previewUrls.current.forEach((url) => URL.revokeObjectURL(url)), []);
 
   function chooseSubject(subject: SubjectMatch) {
-    updateDraft((current) => ({ ...current, subjectId: subject.id, newSubject: null, name: subject.display_name, address: subject.address ?? "", sourceUrl: subject.source_url ?? "", dirty: true }));
+    updateDraft((current) => ({ ...current, subjectId: subject.id, newSubject: null, name: subject.display_name, address: subject.address ?? "", sourceUrl: subject.source_url ?? "", campusStatus: subject.campus_status, dirty: true }));
     setMatches([]);
     setMessage("");
   }
@@ -233,7 +259,7 @@ export default function WriteForm({ input = "", initialSubject, initialReview, i
       kind: "stay", name: "", subjectId: null, newSubject: null, address: "", rating: -1,
       body: "", photos: [], selectedTags: {}, phone: "", sourceUrl: "", hostName: "",
       hostUsername: "", visitDate: "", stayStart: "", stayEnd: "", stayNights: "",
-      nightlyCost: "", monthlyCost: "", leaseMonths: "", otherSelected: false,
+      nightlyCost: "", monthlyCost: "", leaseMonths: "", campusStatus: null, otherSelected: false,
       otherLabel: "", otherNote: "", reviewId: undefined, dirty: false,
     }));
     setMatches([]);
@@ -259,8 +285,9 @@ export default function WriteForm({ input = "", initialSubject, initialReview, i
       setStep(2);
       return;
     }
-    if (!draft.name.trim() || !hasZip || !(draft.subjectId || draft.newSubject)) {
+    if (!draft.name.trim() || !hasZip || !(draft.subjectId || draft.newSubject) || !collegeDetailsValid) {
       if (!hasZip) setMessage("Add a ZIP code so we can place this.");
+      else if (!collegeDetailsValid) setMessage("Choose whether the apartment is on or off campus.");
       return;
     }
     setStep(2);
@@ -297,7 +324,7 @@ export default function WriteForm({ input = "", initialSubject, initialReview, i
 
   async function publish(event: React.FormEvent) {
     event.preventDefault();
-    if ((!draft.subjectId && !draft.newSubject) || (draft.kind !== "stay" && !hasZip) || (draft.kind === "stay" && !listingUrl(draft.sourceUrl)) || draft.rating < 0 || (draft.kind !== "stay" && draft.rating === 0 && draft.body.trim().length < 10) || !leaseMonthsValid || !stayNightsValid || !costsValid) {
+    if ((!draft.subjectId && !draft.newSubject) || (draft.kind !== "stay" && !hasZip) || (draft.kind === "stay" && !listingUrl(draft.sourceUrl)) || !collegeDetailsValid || draft.rating < 0 || (draft.kind !== "stay" && draft.rating === 0 && draft.body.trim().length < 10) || !leaseMonthsValid || !stayNightsValid || !costsValid) {
       setMessage(draft.kind !== "stay" && !hasZip ? "Add a ZIP code so we can place this." : "Complete the required review details before publishing.");
       return;
     }
@@ -309,13 +336,13 @@ export default function WriteForm({ input = "", initialSubject, initialReview, i
     try {
       let subjectId = draft.subjectId;
       if (!subjectId) {
-        const subject = await upsertSubject({ kind: draft.kind, name: draft.name, address: draft.address, sourceUrl: draft.sourceUrl, phone: draft.phone });
+        const subject = await upsertSubject({ kind: draft.kind, name: draft.name, address: draft.address, sourceUrl: draft.sourceUrl, phone: draft.phone, collegeHousingType: getCollegeHousingType(draft.kind), campusStatus: draft.campusStatus });
         if (subject.error || !subject.subjectId) throw new Error(subject.error ?? "Could not save the place.");
         subjectId = subject.subjectId;
         updateDraft((current) => ({ ...current, subjectId, newSubject: null }));
       }
       if (draft.subjectId) {
-        const details = await updateSubjectDetails({ subjectId, kind: draft.kind, hostName: draft.hostName, hostUsername: draft.hostUsername, phone: draft.phone, sourceUrl: draft.sourceUrl });
+        const details = await updateSubjectDetails({ subjectId, kind: draft.kind, hostName: draft.hostName, hostUsername: draft.hostUsername, phone: draft.phone, sourceUrl: draft.sourceUrl, collegeHousingType: getCollegeHousingType(draft.kind), campusStatus: draft.campusStatus });
         if (details.error) throw new Error(`Could not save place details: ${details.error}`);
       }
 
@@ -381,6 +408,7 @@ export default function WriteForm({ input = "", initialSubject, initialReview, i
   const stayNightsValid = draft.kind !== "hotel" || !draft.stayNights.trim() || (Number.isInteger(Number(draft.stayNights)) && Number(draft.stayNights) >= 1);
   const activeCosts = draft.kind === "hotel" ? [draft.nightlyCost] : draft.kind === "lease" ? [draft.monthlyCost] : [];
   const costsValid = activeCosts.every((cost) => !cost.trim() || (Number.isFinite(Number(cost)) && Number(cost) >= 0));
+  const collegeDetailsValid = draft.kind !== "campus_apartment" || draft.campusStatus === "on" || draft.campusStatus === "off";
   const fuzzyMatches = matches.map((subject) => ({ subject, similarity: nameSimilarity(draft.name, subject.display_name) }))
     .filter((match) => match.similarity > 0.4)
     .sort((a, b) => b.similarity - a.similarity);
@@ -400,7 +428,7 @@ export default function WriteForm({ input = "", initialSubject, initialReview, i
       <div className="mb-7 flex items-end justify-between"><div><p className="eyebrow">{initialReview ? "Edit review" : "New review"}</p><h1 className="serif mt-1 text-4xl">{initialReview ? "Make it yours." : "Tell the whole story."}</h1></div><span className="text-xs text-[var(--muted)]">Step {step} of 3</span></div>
       <div className="mb-8 grid grid-cols-3 border-b border-[var(--line)]">{stepTitles.map((title, index) => <div key={title} className={`border-b-2 pb-3 text-xs ${step === index + 1 ? "border-[var(--green)] font-bold text-[var(--green)]" : "border-transparent text-[var(--muted)]"}`}>{title}</div>)}</div>
       {step === 1 && <form onSubmit={identify} className="grid gap-5 fade-in">
-        <fieldset><legend className="mb-2 text-sm font-semibold">What are you reviewing?</legend><div className="flex flex-wrap gap-2">{kinds.map((item) => <button key={item.value} type="button" onClick={() => { setMatches([]); updateDraft((current) => ({ ...current, kind: item.value, subjectId: null, newSubject: null, dirty: true })); }} aria-pressed={draft.kind === item.value} className={`min-h-11 rounded-full border px-4 py-2 text-sm ${draft.kind === item.value ? "border-[var(--green)] bg-[var(--green-light)] text-[var(--green)]" : "border-[var(--line)] bg-[var(--surface)]"}`}>{item.label}</button>)}</div></fieldset>
+        <fieldset><legend className="mb-2 text-sm font-semibold">What are you reviewing?</legend><div className="flex flex-wrap gap-2">{kinds.map((item) => <button key={item.value} type="button" onClick={() => { setMatches([]); updateDraft((current) => ({ ...current, kind: item.value, subjectId: null, newSubject: null, campusStatus: item.value === current.kind ? current.campusStatus : null, dirty: true })); }} aria-pressed={draft.kind === item.value} className={`min-h-11 rounded-full border px-4 py-2 text-sm ${draft.kind === item.value ? "border-[var(--green)] bg-[var(--green-light)] text-[var(--green)]" : "border-[var(--line)] bg-[var(--surface)]"}`}>{item.label}</button>)}</div></fieldset>
         {draft.kind === "stay" ? <>
           <label className="grid gap-1 text-sm font-medium">Listing URL<input className="field" type="url" required value={draft.sourceUrl} onChange={(event) => updateDraft((current) => ({ ...current, sourceUrl: event.target.value, subjectId: null, newSubject: null, dirty: true }))} placeholder="https://…" /></label>
           <details className="border-y border-[var(--border)] py-2"><summary className="min-h-11 cursor-pointer content-center text-sm font-semibold">Optional place details</summary><div className="grid gap-4 py-3">
@@ -408,6 +436,7 @@ export default function WriteForm({ input = "", initialSubject, initialReview, i
             <label className="grid gap-1 text-sm">Address<input className="field" value={draft.address} onChange={(event) => updateDraft((current) => ({ ...current, address: event.target.value, subjectId: null, newSubject: null, dirty: true }))} placeholder="Optional" /></label>
           </div></details>
         </> : <>
+          {draft.kind === "campus_apartment" && <CampusStatusSelector value={draft.campusStatus} onChange={(campusStatus) => updateDraft((current) => ({ ...current, campusStatus, dirty: true }))} />}
           <label className="grid gap-1 text-sm font-medium">Name<input className="field" required value={draft.name} onChange={(event) => { setMatches([]); updateDraft((current) => ({ ...current, name: event.target.value, subjectId: null, newSubject: current.newSubject ? { ...current.newSubject, name: event.target.value } : null, dirty: true })); }} placeholder="Listing or place name" /></label>
           <label className="grid gap-1 text-sm font-medium">Street address<input className="field" required value={draft.address} onChange={(event) => updateDraft((current) => ({ ...current, address: event.target.value, subjectId: null, newSubject: current.newSubject ? { ...current.newSubject, address: event.target.value } : null, dirty: true }))} placeholder="Street address, city, state, ZIP" /></label>
         </>}
@@ -420,15 +449,16 @@ export default function WriteForm({ input = "", initialSubject, initialReview, i
         {draft.subjectId && <p className="text-sm text-[var(--muted)]">Selected existing place. Your review will create its public page if it has no reviews yet.</p>}
         {draft.kind !== "stay" && !hasZip && <p className="-mt-3 text-xs text-[var(--muted)]">Add a ZIP code so we can place this.</p>}
         {message && <p role="alert" className="text-sm text-[var(--coral)]">{message}</p>}
-        <button className="button justify-self-start" disabled={busy || (draft.kind === "stay" ? !listingUrl(draft.sourceUrl) : !hasZip || !draft.name.trim() || !(draft.subjectId || draft.newSubject))}>{busy ? "Please wait…" : "Continue"}</button>
+        <button className="button justify-self-start" disabled={busy || (draft.kind === "stay" ? !listingUrl(draft.sourceUrl) : !hasZip || !draft.name.trim() || !(draft.subjectId || draft.newSubject) || !collegeDetailsValid)}>{busy ? "Please wait…" : "Continue"}</button>
       </form>}
-      {step === 2 && <section className="grid gap-5 fade-in"><div className="border-b border-[var(--line)] pb-4"><p className="eyebrow">{draft.kind}</p><h2 className="serif mt-1 text-2xl">{draft.name || (draft.kind === "stay" ? "Your stay" : "")}</h2>{draft.address && <p className="mt-1 text-sm text-[var(--muted)]">{draft.address}</p>}</div>
+      {step === 2 && <section className="grid gap-5 fade-in"><div className="border-b border-[var(--line)] pb-4"><p className="eyebrow">{kindLabels[draft.kind]}</p><h2 className="serif mt-1 text-2xl">{draft.name || (draft.kind === "stay" ? "Your stay" : "")}</h2>{draft.address && <p className="mt-1 text-sm text-[var(--muted)]">{draft.address}</p>}</div>
         <div><p className="text-sm font-semibold">How was it?</p><div className="mt-3"><StarRating value={draft.rating} onChange={(value) => updateDraft((current) => ({ ...current, rating: value, dirty: true }))} size="large" /></div>{draft.rating < 0 && <p className="mt-2 text-xs text-[var(--muted)]">Choose 0 through 5 stars.</p>}{draft.rating === 0 && <p className="mt-2 text-sm text-[var(--earth)]">Sorry it wasn&rsquo;t a good experience. Your perspective can help someone else.</p>}</div>
         <label className="grid gap-1 text-sm font-medium">Written review{draft.rating === 0 && draft.kind !== "stay" && <span className="text-xs font-normal text-[var(--muted)]">Share a little about what made it difficult</span>}<textarea className="field min-h-36" required={draft.rating === 0 && draft.kind !== "stay"} minLength={draft.rating === 0 && draft.kind !== "stay" ? 10 : undefined} value={draft.body} onChange={(event) => updateDraft((current) => ({ ...current, body: event.target.value, dirty: true }))} placeholder={draft.rating === 0 ? "What would you want someone else to know?" : undefined} /><span className={`${draft.rating === 0 && draft.kind !== "stay" && draft.body.trim().length < 10 ? "text-[var(--danger)]" : "text-[var(--muted)]"} text-xs`}>{draft.rating === 0 && draft.kind !== "stay" ? `${draft.body.trim().length} / 10 minimum characters` : "Optional"}</span></label>
         {message && <p role="alert" className="text-sm text-[var(--coral)]">{message}</p>}
         <div className="flex gap-2"><button className="button button-secondary" onClick={() => setStep(1)}>Back</button><button className="button" disabled={draft.rating < 0 || (draft.kind !== "stay" && draft.rating === 0 && draft.body.trim().length < 10)} onClick={() => setStep(3)}>Continue</button></div>
       </section>}
       {step === 3 && <form onSubmit={publish} className="grid gap-7 fade-in">
+        {initialSubject?.kind === "campus_apartment" && <section className="grid gap-3"><CampusStatusSelector value={draft.campusStatus} onChange={(campusStatus) => updateDraft((current) => ({ ...current, campusStatus, dirty: true }))} /></section>}
         <section className="grid gap-3"><div><h2 className="serif text-2xl">Add photos</h2><p className="mt-1 text-sm text-[var(--muted)]">Up to {Math.max(0, 8 - initialMedia.length)} photos.</p></div><label className="button button-secondary w-fit cursor-pointer">? Add photos<input className="sr-only" type="file" accept="image/*" multiple disabled={busy || initialMedia.length + draft.photos.length >= 8} onChange={(event) => { void addPhotos(event.target.files); event.target.value = ""; }} /></label>
           {initialMedia.length > 0 && <div><p className="mb-2 text-xs text-[var(--muted)]">Already attached</p><PhotoGrid photos={initialMedia} /></div>}
           {draft.photos.length > 0 && <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{draft.photos.map((photo) => <div key={photo.id} className="relative aspect-[4/3]"><img src={photo.preview} alt="Selected review" className="size-full rounded-sm object-cover" /><button type="button" aria-label="Remove photo" className="absolute right-1 top-1 grid size-7 place-items-center rounded-full bg-black/70 text-white" onClick={() => void removePhoto(photo)}>?</button></div>)}</div>}

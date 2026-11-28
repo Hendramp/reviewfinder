@@ -1,4 +1,6 @@
-export type SubjectKind = "stay" | "hotel" | "lease";
+export type SubjectKind = "stay" | "hotel" | "lease" | "dorm" | "campus_apartment";
+export type CollegeHousingType = "dorm" | "apartment";
+export type CampusStatus = "on" | "off";
 export type ReviewStatus = "published" | "hidden" | "removed";
 export type MediaKind = "photo" | "video";
 export type MediaStatus = "ready" | "rejected";
@@ -30,6 +32,8 @@ export interface Subject extends Record<string, unknown> {
   lat: number | null;
   lng: number | null;
   place_type: "whole" | "private" | "shared" | null;
+  college_housing_type: CollegeHousingType | null;
+  campus_status: CampusStatus | null;
   price_tier: 1 | 2 | 3 | 4 | null;
   website: string | null;
   hours: Record<string, unknown> | null;
