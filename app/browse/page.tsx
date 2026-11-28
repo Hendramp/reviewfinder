@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BrowseFilters from "@/components/BrowseFilters";
 import ReviewCard from "@/components/ReviewCard";
 import { createClient } from "@/lib/supabase/server";
 import type { Media, Review, Subject, SubjectKind } from "@/lib/types";
@@ -128,20 +129,16 @@ export default async function Browse({ searchParams }: { searchParams: Params })
     <div className="browse-heading"><p className="eyebrow">The places, honestly reviewed</p><h1 className="serif mt-2 text-4xl">Browse {browseLabel}</h1><p className="mt-2 text-sm text-[var(--muted)]">Take your time. You can read everything without an account.</p></div>
     <section className="browse-layout mt-8">
       <aside className="browse-sidebar" aria-label="Browse filters">
-        <form className="browse-filters">
-          <input type="hidden" name="category_filters" value="1" />
-          <fieldset className="browse-category-filter">
-            <legend className="eyebrow">Find your kind of place.</legend>
-            <div className="browse-category-options">{categories.map((category) => <label key={category.value} className="browse-category-choice"><input type="checkbox" name="category" value={category.value} defaultChecked={selectedCategories.includes(category.value)} />{category.label}</label>)}</div>
-          </fieldset>
-          <label className="grid gap-1 text-xs text-[var(--muted)]">Search by name or city<input type="search" name="q" defaultValue={params.q ?? ""} placeholder="Name or city" className="field py-2" /></label>
-          {selectedKinds.includes("stay") && <label className="grid gap-1 text-xs text-[var(--muted)]">Place type<select name="place_type" defaultValue={params.place_type ?? ""} className="field min-w-36 py-2"><option value="">Any</option><option value="whole">Entire place</option><option value="private">Private room</option><option value="shared">Shared room</option></select></label>}
-          {selectedKinds.includes("lease") && <fieldset className="grid gap-1 text-xs text-[var(--muted)]"><legend>Lease length</legend><div className="grid gap-2"><label className="flex min-h-11 items-center gap-2"><input type="radio" name="term" value="short" defaultChecked={term === "short"} />Short-term (under a year)</label><label className="flex min-h-11 items-center gap-2"><input type="radio" name="term" value="long" defaultChecked={term === "long"} />Long-term (a year or more)</label></div></fieldset>}
-          {selectedCategories.includes("colleges") && <label className="grid gap-1 text-xs text-[var(--muted)]">Housing type<select name="housing" defaultValue={housing} className="field min-w-36 py-2"><option value="">All</option><option value="dorm">Campus dorm hall</option><option value="campus_apartment">Campus apartment</option></select></label>}
-          {kinds.includes("campus_apartment") && <label className="grid gap-1 text-xs text-[var(--muted)]">Campus<select name="campus" defaultValue={campus} className="field min-w-36 py-2"><option value="">On or off campus</option><option value="on">On campus</option><option value="off">Off campus</option></select></label>}
-          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="zeros" value="true" defaultChecked={params.zeros === "true"} />Has zero-star reviews</label>
-          <button className="button button-secondary">{searchTerm ? "Search & apply filters" : "Apply filters"}</button>
-        </form>
+        <BrowseFilters
+          categories={categories}
+          selectedCategories={selectedCategories}
+          searchValue={params.q ?? ""}
+          placeType={params.place_type ?? ""}
+          term={term}
+          housing={housing}
+          campus={campus}
+          zeros={params.zeros === "true"}
+        />
       </aside>
       <div className="browse-feed">
         <div className="browse-feed-heading"><div><p className="eyebrow">The review journal</p><h2 className="serif mt-2 text-3xl sm:text-4xl">Latest field notes</h2></div><p className="max-w-sm text-sm leading-6 text-[var(--muted)]">Firsthand stories from the places people stay, live, and study.</p></div>
