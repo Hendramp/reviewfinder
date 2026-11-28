@@ -3,13 +3,14 @@ import WriteForm from "@/app/write/WriteForm";
 import { createClient } from "@/lib/supabase/server";
 import type { Media } from "@/lib/types";
 
-type Params = Promise<{ input?: string; subject?: string; review?: string }>;
+type Params = Promise<{ input?: string; subject?: string; review?: string; guest?: string }>;
 
 export default async function WritePage({ searchParams }: { searchParams: Params }) {
   const params = await searchParams;
+  const guest = params.guest === "true" && !params.review;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
+  if (!user && !guest) {
     const query = new URLSearchParams();
     for (const key of ["input", "subject", "review"] as const) if (params[key]) query.set(key, params[key]!);
     const returnPath = `/write${query.size ? `?${query.toString()}` : ""}`;
@@ -19,7 +20,7 @@ export default async function WritePage({ searchParams }: { searchParams: Params
   let initialReview;
   let initialReviewTags: { id: number; label: string; note: string | null }[] = [];
   let initialMedia: Media[] = [];
-  if (params.review) {
+  if (params.review && user) {
     const { data: review } = await supabase.from("reviews").select("*").eq("id", params.review).eq("user_id", user.id).maybeSingle();
     if (!review) notFound();
     initialReview = review;
@@ -42,5 +43,5 @@ export default async function WritePage({ searchParams }: { searchParams: Params
     if (!data) notFound();
     initialSubject = data;
   }
-  return <div className="page-shell min-h-[72vh] py-10"><WriteForm input={params.input} initialSubject={initialSubject} initialReview={initialReview} initialReviewTags={initialReviewTags} initialMedia={initialMedia} /></div>;
+  return <div className="page-shell min-h-[72vh] py-10"><WriteForm input={params.input} guest={guest} initialSubject={initialSubject} initialReview={initialReview} initialReviewTags={initialReviewTags} initialMedia={initialMedia} /></div>;
 }

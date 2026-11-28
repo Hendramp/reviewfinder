@@ -34,6 +34,7 @@ export default function ReviewCard({ review, subject, photos, tags = [], bodyLim
       </div>
     </div>
     {subject && <Link href={`/s/${subject.id}`} className={editorial ? "review-editorial-title" : "mt-2 inline-block max-w-full break-words text-sm font-semibold text-[var(--green)] [overflow-wrap:anywhere]"}>{subject.display_name}</Link>}
+    {review.user_id === null && <p className="mt-2 text-xs text-[var(--muted)]">Anonymous guest</p>}
     {(stayDetails || leaseDetails || campusDetails) && <p className={editorial ? "review-editorial-details" : "mt-1 text-xs text-[var(--muted)]"}>{stayDetails || leaseDetails || campusDetails}</p>}
     {body && <p className={editorial ? "review-editorial-body" : "my-3 min-w-0 break-words whitespace-pre-wrap text-[15px] leading-7 [overflow-wrap:anywhere]"}>{body}</p>}
     {editorial && hasMore && subject && <Link className="review-editorial-read-more" href={`/s/${subject.id}#review-${review.id}`}>Continue reading <span aria-hidden="true">↗</span></Link>}

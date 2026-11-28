@@ -54,7 +54,7 @@ export interface Profile extends Record<string, unknown> {
 export interface Review extends Record<string, unknown> {
   id: string;
   subject_id: string;
-  user_id: string;
+  user_id: string | null;
   rating: number;
   body: string | null;
   visit_date: string | null;
@@ -130,7 +130,7 @@ export interface Database {
     Tables: {
       profiles: { Row: Profile; Insert: Record<string, unknown> & Partial<Profile> & Pick<Profile, "id">; Update: Record<string, unknown> & Partial<Profile>; Relationships: [] };
       subjects: { Row: Subject; Insert: Record<string, unknown> & Partial<Subject> & Pick<Subject, "kind" | "display_name" | "address" | "source_url">; Update: Record<string, unknown> & Partial<Subject>; Relationships: [] };
-      reviews: { Row: Review; Insert: Record<string, unknown> & Partial<Review> & Pick<Review, "subject_id" | "user_id" | "rating">; Update: Record<string, unknown> & Partial<Review>; Relationships: [] };
+      reviews: { Row: Review; Insert: Record<string, unknown> & Partial<Review> & Pick<Review, "subject_id" | "rating">; Update: Record<string, unknown> & Partial<Review>; Relationships: [] };
       tags: { Row: Tag; Insert: Record<string, unknown> & Partial<Tag> & Pick<Tag, "kind" | "label" | "slug">; Update: Record<string, unknown> & Partial<Tag>; Relationships: [] };
       review_tags: { Row: ReviewTag; Insert: Record<string, unknown> & ReviewTag; Update: Record<string, unknown> & Partial<ReviewTag>; Relationships: [] };
       media: { Row: Media; Insert: Record<string, unknown> & Partial<Media> & Pick<Media, "review_id" | "kind" | "storage_key">; Update: Record<string, unknown> & Partial<Media>; Relationships: [] };

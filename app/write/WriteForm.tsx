@@ -99,7 +99,7 @@ async function compressPhoto(file: File): Promise<{ blob: Blob; width: number; h
   return { blob, width, height };
 }
 
-export default function WriteForm({ input = "", initialSubject, initialReview, initialReviewTags = [], initialMedia = [] }: { input?: string; initialSubject?: Subject; initialReview?: Review; initialReviewTags?: ExistingTag[]; initialMedia?: Media[] }) {
+export default function WriteForm({ input = "", guest = false, initialSubject, initialReview, initialReviewTags = [], initialMedia = [] }: { input?: string; guest?: boolean; initialSubject?: Subject; initialReview?: Review; initialReviewTags?: ExistingTag[]; initialMedia?: Media[] }) {
   const [step, setStep] = useState(initialSubject ? 2 : 1);
   const [draft, setDraft] = useState<ReviewDraft>(() => ({
     kind: initialSubject?.kind ?? "stay",
@@ -274,6 +274,10 @@ export default function WriteForm({ input = "", initialSubject, initialReview, i
 
   async function identify(event: React.FormEvent) {
     event.preventDefault();
+    if (guest && !draft.subjectId) {
+      setMessage("Guest reviews can be added to existing places. Sign in to add a new place.");
+      return;
+    }
     if (draft.kind === "stay") {
       if (!listingUrl(draft.sourceUrl)) {
         setMessage("Enter a valid listing URL.");
@@ -336,12 +340,13 @@ export default function WriteForm({ input = "", initialSubject, initialReview, i
     try {
       let subjectId = draft.subjectId;
       if (!subjectId) {
+        if (guest) throw new Error("Guest reviews can be added to existing places. Sign in to add a new place.");
         const subject = await upsertSubject({ kind: draft.kind, name: draft.name, address: draft.address, sourceUrl: draft.sourceUrl, phone: draft.phone, collegeHousingType: getCollegeHousingType(draft.kind), campusStatus: draft.campusStatus });
         if (subject.error || !subject.subjectId) throw new Error(subject.error ?? "Could not save the place.");
         subjectId = subject.subjectId;
         updateDraft((current) => ({ ...current, subjectId, newSubject: null }));
       }
-      if (draft.subjectId) {
+      if (draft.subjectId && !guest) {
         const details = await updateSubjectDetails({ subjectId, kind: draft.kind, hostName: draft.hostName, hostUsername: draft.hostUsername, phone: draft.phone, sourceUrl: draft.sourceUrl, collegeHousingType: getCollegeHousingType(draft.kind), campusStatus: draft.campusStatus });
         if (details.error) throw new Error(`Could not save place details: ${details.error}`);
       }
@@ -367,12 +372,14 @@ export default function WriteForm({ input = "", initialSubject, initialReview, i
       const reviewId = result.reviewId;
       updateDraft((current) => ({ ...current, reviewId }));
 
-      const tagResult = await saveReviewTags({ reviewId, kind: draft.kind, selectedTags: chosenTags });
-      if (tagResult.error) throw new Error(tagResult.error);
+      if (!guest) {
+        const tagResult = await saveReviewTags({ reviewId, kind: draft.kind, selectedTags: chosenTags });
+        if (tagResult.error) throw new Error(tagResult.error);
+      }
 
       const client = createClient();
       const media: { storageKey: string; width: number; height: number; position: number }[] = [];
-      for (let index = 0; index < draft.photos.length; index += 1) {
+      for (let index = 0; !guest && index < draft.photos.length; index += 1) {
         const photo = draft.photos[index];
         let storageKey = photo.storageKey;
         if (!storageKey.startsWith(`${(await client.auth.getUser()).data.user?.id}/${reviewId}/`)) {
@@ -386,7 +393,7 @@ export default function WriteForm({ input = "", initialSubject, initialReview, i
         }
         media.push({ storageKey, width: photo.width, height: photo.height, position: initialMedia.length + index });
       }
-      if (media.length) {
+      if (!guest && media.length) {
         const attachment = await attachMedia(reviewId, media);
         if (attachment.error) throw new Error(`Could not save photo records: ${attachment.error}`);
       }
@@ -425,7 +432,7 @@ export default function WriteForm({ input = "", initialSubject, initialReview, i
 
   return <div className="write-form mx-auto max-w-3xl">
     {published ? <div role="status" className="review-published rounded border border-[var(--border)] bg-[var(--surface)] p-8 text-center"><p className="eyebrow">Review published</p><p className="serif mt-2 text-2xl">Thank you for sharing your experience.</p></div> : <>
-      <div className="write-heading mb-7 flex items-end justify-between"><div><p className="eyebrow">{initialReview ? "Edit review" : "New review"}</p><h1 className="serif mt-1 text-4xl">{initialReview ? "Make it yours." : "Tell the whole story."}</h1></div><span className="text-xs text-[var(--muted)]">Step {step} of 3</span></div>
+      <div className="write-heading mb-7 flex items-end justify-between"><div><p className="eyebrow">{guest ? "Anonymous guest review" : initialReview ? "Edit review" : "New review"}</p><h1 className="serif mt-1 text-4xl">{initialReview ? "Make it yours." : "Tell the whole story."}</h1>{guest && <p className="mt-2 text-sm text-[var(--muted)]">No account needed. Your review will be published anonymously.</p>}</div><span className="text-xs text-[var(--muted)]">Step {step} of 3</span></div>
       <div className="write-progress mb-8 grid grid-cols-3 border-b border-[var(--line)]">{stepTitles.map((title, index) => <div key={title} aria-current={step === index + 1 ? "step" : undefined} className={`border-b-2 pb-3 text-xs ${step === index + 1 ? "border-[var(--green)] font-bold text-[var(--green)]" : "border-transparent text-[var(--muted)]"}`}>{title}</div>)}</div>
       {step === 1 && <form onSubmit={identify} className="grid gap-5 fade-in">
         <fieldset><legend className="mb-2 text-sm font-semibold">What are you reviewing?</legend><div className="flex flex-wrap gap-2">{kinds.map((item) => <button key={item.value} type="button" onClick={() => { setMatches([]); updateDraft((current) => ({ ...current, kind: item.value, subjectId: null, newSubject: null, campusStatus: item.value === current.kind ? current.campusStatus : null, dirty: true })); }} aria-pressed={draft.kind === item.value} className={`min-h-11 rounded-full border px-4 py-2 text-sm ${draft.kind === item.value ? "border-[var(--green)] bg-[var(--green-light)] text-[var(--green)]" : "border-[var(--line)] bg-[var(--surface)]"}`}>{item.label}</button>)}</div></fieldset>
@@ -445,11 +452,12 @@ export default function WriteForm({ input = "", initialSubject, initialReview, i
           {fuzzyMatches.length > 0 && <section><p className="text-sm font-semibold">Did you mean&#8230;</p><ul className="mt-2 grid gap-2">{fuzzyMatches.map(({ subject }) => <li key={subject.id} className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm">{subject.display_name}{subject.address ? <> &middot; {subject.address}</> : ""}</span><button type="button" className="button button-secondary" onClick={() => chooseSubject(subject)}>Use this place</button></li>)}</ul></section>}
           {ilikeMatches.length > 0 && <section><p className="text-sm font-semibold">Matching places</p><ul className="mt-2 grid gap-2">{ilikeMatches.map((subject) => <li key={subject.id} className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm">{subject.display_name}{subject.address ? <> &middot; {subject.address}</> : ""}</span><button type="button" className="button button-secondary" onClick={() => chooseSubject(subject)}>Use this place</button></li>)}</ul></section>}
         </div>}
-        {draft.name.trim() && !draft.subjectId && <button type="button" className="-mt-3 min-h-11 justify-self-start text-sm font-semibold underline" onClick={addNewSubject}>None of these &mdash; add it</button>}
+        {draft.name.trim() && !draft.subjectId && !guest && <button type="button" className="-mt-3 min-h-11 justify-self-start text-sm font-semibold underline" onClick={addNewSubject}>None of these &mdash; add it</button>}
+        {guest && <p className="-mt-3 text-xs text-[var(--muted)]">Choose an existing place to continue as a guest. New places require an account.</p>}
         {draft.subjectId && <p className="text-sm text-[var(--muted)]">Selected existing place. Your review will create its public page if it has no reviews yet.</p>}
         {draft.kind !== "stay" && !hasZip && <p className="-mt-3 text-xs text-[var(--muted)]">Add a ZIP code so we can place this.</p>}
         {message && <p role="alert" className="text-sm text-[var(--coral)]">{message}</p>}
-        <button className="button justify-self-start" disabled={busy || (draft.kind === "stay" ? !listingUrl(draft.sourceUrl) : !hasZip || !draft.name.trim() || !(draft.subjectId || draft.newSubject) || !collegeDetailsValid)}>{busy ? "Please wait…" : "Continue"}</button>
+        <button className="button justify-self-start" disabled={busy || (guest && !draft.subjectId) || (draft.kind === "stay" ? !listingUrl(draft.sourceUrl) : !hasZip || !draft.name.trim() || !(draft.subjectId || draft.newSubject) || !collegeDetailsValid)}>{busy ? "Please wait…" : "Continue"}</button>
       </form>}
       {step === 2 && <section className="grid gap-5 fade-in"><div className="border-b border-[var(--line)] pb-4"><p className="eyebrow">{kindLabels[draft.kind]}</p><h2 className="serif mt-1 text-2xl">{draft.name || (draft.kind === "stay" ? "Your stay" : "")}</h2>{draft.address && <p className="mt-1 text-sm text-[var(--muted)]">{draft.address}</p>}</div>
         <div><p className="text-sm font-semibold">How was it?</p><div className="mt-3"><StarRating value={draft.rating} onChange={(value) => updateDraft((current) => ({ ...current, rating: value, dirty: true }))} size="large" /></div>{draft.rating < 0 && <p className="mt-2 text-xs text-[var(--muted)]">Choose 0 through 5 stars.</p>}{draft.rating === 0 && <p className="mt-2 text-sm text-[var(--earth)]">Sorry it wasn&rsquo;t a good experience. Your perspective can help someone else.</p>}</div>
@@ -458,21 +466,21 @@ export default function WriteForm({ input = "", initialSubject, initialReview, i
         <div className="flex gap-2"><button className="button button-secondary" onClick={() => setStep(1)}>Back</button><button className="button" disabled={draft.rating < 0 || (draft.kind !== "stay" && draft.rating === 0 && draft.body.trim().length < 10)} onClick={() => setStep(3)}>Continue</button></div>
       </section>}
       {step === 3 && <form onSubmit={publish} className="grid gap-7 fade-in">
-        {initialSubject?.kind === "campus_apartment" && <section className="grid gap-3"><CampusStatusSelector value={draft.campusStatus} onChange={(campusStatus) => updateDraft((current) => ({ ...current, campusStatus, dirty: true }))} /></section>}
-        <section className="grid gap-3"><div><h2 className="serif text-2xl">Add photos</h2><p className="mt-1 text-sm text-[var(--muted)]">Up to {Math.max(0, 8 - initialMedia.length)} photos.</p></div><label className="button button-secondary w-fit cursor-pointer">? Add photos<input className="sr-only" type="file" accept="image/*" multiple disabled={busy || initialMedia.length + draft.photos.length >= 8} onChange={(event) => { void addPhotos(event.target.files); event.target.value = ""; }} /></label>
+        {!guest && initialSubject?.kind === "campus_apartment" && <section className="grid gap-3"><CampusStatusSelector value={draft.campusStatus} onChange={(campusStatus) => updateDraft((current) => ({ ...current, campusStatus, dirty: true }))} /></section>}
+        {!guest && <section className="grid gap-3"><div><h2 className="serif text-2xl">Add photos</h2><p className="mt-1 text-sm text-[var(--muted)]">Up to {Math.max(0, 8 - initialMedia.length)} photos.</p></div><label className="button button-secondary w-fit cursor-pointer">? Add photos<input className="sr-only" type="file" accept="image/*" multiple disabled={busy || initialMedia.length + draft.photos.length >= 8} onChange={(event) => { void addPhotos(event.target.files); event.target.value = ""; }} /></label>
           {initialMedia.length > 0 && <div><p className="mb-2 text-xs text-[var(--muted)]">Already attached</p><PhotoGrid photos={initialMedia} /></div>}
           {draft.photos.length > 0 && <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{draft.photos.map((photo) => <div key={photo.id} className="relative aspect-[4/3]"><img src={photo.preview} alt="Selected review" className="size-full rounded-sm object-cover" /><button type="button" aria-label="Remove photo" className="absolute right-1 top-1 grid size-7 place-items-center rounded-full bg-black/70 text-white" onClick={() => void removePhoto(photo)}>?</button></div>)}</div>}
-        </section>
-        <section className="grid gap-3"><div><h2 className="serif text-2xl">What mattered to you?</h2><p className="mt-1 text-sm text-[var(--muted)]">Choose any that apply.</p></div>
+        </section>}
+        {!guest && <section className="grid gap-3"><div><h2 className="serif text-2xl">What mattered to you?</h2><p className="mt-1 text-sm text-[var(--muted)]">Choose any that apply.</p></div>
           {draft.kind === "lease" ? leaseTagGroups.map((group, groupIndex) => {
             const groupTags = availableTags.filter((tag) => getLeaseTagGroup(tag) === groupIndex);
             return <details key={group.label} className="border-b border-[var(--border)] py-2"><summary className="min-h-11 cursor-pointer content-center font-semibold">{group.label} <span className="text-sm font-normal text-[var(--muted)]">({groupTags.length})</span></summary><fieldset className="grid gap-2 py-2"><legend className="sr-only">{group.label}</legend><div className="flex flex-wrap gap-3">{groupTags.map((tag) => isAreaTag(tag) ? <label key={tag.id} className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3 text-sm ${tag.id in draft.selectedTags ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted)]"}`}><input type="radio" name="lease-area" checked={tag.id in draft.selectedTags} onChange={() => updateDraft((current) => { const selectedTags = { ...current.selectedTags }; for (const id of availableTags.filter(isAreaTag).map((item) => item.id)) delete selectedTags[id]; selectedTags[tag.id] = ""; return { ...current, selectedTags, dirty: true }; })} />{tag.label}</label> : <TagChip key={tag.id} label={tag.label} selected={tag.id in draft.selectedTags} note={draft.selectedTags[tag.id]} onToggle={() => updateDraft((current) => { const selectedTags = { ...current.selectedTags }; if (tag.id in selectedTags) delete selectedTags[tag.id]; else selectedTags[tag.id] = ""; return { ...current, selectedTags, dirty: true }; })} onNoteChange={(value) => updateDraft((current) => ({ ...current, selectedTags: { ...current.selectedTags, [tag.id]: value }, dirty: true }))} />)}</div></fieldset></details>;
           }) : <div className="flex flex-wrap gap-3">{availableTags.map((tag) => <TagChip key={tag.id} label={tag.label} selected={tag.id in draft.selectedTags} note={draft.selectedTags[tag.id]} onToggle={() => updateDraft((current) => { const selectedTags = { ...current.selectedTags }; if (tag.id in selectedTags) delete selectedTags[tag.id]; else selectedTags[tag.id] = ""; return { ...current, selectedTags, dirty: true }; })} onNoteChange={(value) => updateDraft((current) => ({ ...current, selectedTags: { ...current.selectedTags, [tag.id]: value }, dirty: true }))} />)}</div>}
           <div className="flex flex-col gap-1"><TagChip label="Other" selected={draft.otherSelected} onToggle={() => updateDraft((current) => ({ ...current, otherSelected: !current.otherSelected, dirty: true }))} />{draft.otherSelected && <div className="grid gap-2"><input className="field px-3 py-2 text-xs" maxLength={60} value={draft.otherLabel} onChange={(event) => updateDraft((current) => ({ ...current, otherLabel: event.target.value, dirty: true }))} placeholder="Tag label" /><input className="field px-3 py-2 text-xs" maxLength={140} value={draft.otherNote} onChange={(event) => updateDraft((current) => ({ ...current, otherNote: event.target.value, dirty: true }))} placeholder="Add a detail (optional)" /></div>}</div>
-        </section>
+        </section>}
         <details className="border-y border-[var(--border)] py-3"><summary className="min-h-11 cursor-pointer content-center font-semibold">More details <span className="text-sm font-normal text-[var(--muted)]">Optional</span></summary><div className="grid gap-4 py-3">
-          <label className="grid gap-1 text-sm">Phone number<PhoneInput className="PhoneInput" inputClassName="field" value={draft.phone || undefined} onChange={(value) => updateDraft((current) => ({ ...current, phone: value ?? "", dirty: true }))} placeholder="Optional &mdash; add a phone number" /></label>
-          {draft.kind === "stay" && <><label className="grid gap-1 text-sm">Host name<input className="field" value={draft.hostName} onChange={(event) => updateDraft((current) => ({ ...current, hostName: event.target.value, dirty: true }))} /></label><label className="grid gap-1 text-sm">Host username<input className="field" value={draft.hostUsername} onChange={(event) => updateDraft((current) => ({ ...current, hostUsername: event.target.value, dirty: true }))} /></label>
+          {!guest && <label className="grid gap-1 text-sm">Phone number<PhoneInput className="PhoneInput" inputClassName="field" value={draft.phone || undefined} onChange={(value) => updateDraft((current) => ({ ...current, phone: value ?? "", dirty: true }))} placeholder="Optional &mdash; add a phone number" /></label>}
+          {draft.kind === "stay" && <>{!guest && <><label className="grid gap-1 text-sm">Host name<input className="field" value={draft.hostName} onChange={(event) => updateDraft((current) => ({ ...current, hostName: event.target.value, dirty: true }))} /></label><label className="grid gap-1 text-sm">Host username<input className="field" value={draft.hostUsername} onChange={(event) => updateDraft((current) => ({ ...current, hostUsername: event.target.value, dirty: true }))} /></label></>}
             <label className="grid max-w-xs gap-1 text-sm">Visit date<input className="field" type="date" value={draft.visitDate} onChange={(event) => updateDraft((current) => ({ ...current, visitDate: event.target.value, dirty: true }))} /></label><div className="grid gap-3 sm:grid-cols-2"><label className="grid gap-1 text-sm">Stay start<input className="field" type="date" value={draft.stayStart} onChange={(event) => updateDraft((current) => ({ ...current, stayStart: event.target.value, dirty: true }))} /></label><label className="grid gap-1 text-sm">Stay end<input className="field" type="date" value={draft.stayEnd} onChange={(event) => updateDraft((current) => ({ ...current, stayEnd: event.target.value, dirty: true }))} /></label></div></>}
           {draft.kind === "hotel" && <><label className="grid gap-1 text-sm">How much was it per night?<input className="field" type="number" min={0} step="0.01" inputMode="decimal" value={draft.nightlyCost} onChange={(event) => updateDraft((current) => ({ ...current, nightlyCost: event.target.value, dirty: true }))} placeholder="Optional amount in USD" /></label><label className="grid max-w-xs gap-1 text-sm">How many nights?<input className="field" type="number" min={1} step={1} inputMode="numeric" value={draft.stayNights} onChange={(event) => updateDraft((current) => ({ ...current, stayNights: event.target.value, dirty: true }))} placeholder="Optional" /></label></>}
           {draft.kind === "lease" && <><label className="grid max-w-xs gap-1 text-sm">How much did you spend per month?<input className="field" type="number" min={0} step="0.01" inputMode="decimal" value={draft.monthlyCost} onChange={(event) => updateDraft((current) => ({ ...current, monthlyCost: event.target.value, dirty: true }))} placeholder="Optional amount in USD" /></label><label className="grid max-w-xs gap-1 text-sm">How long was the lease?<span className="flex items-center gap-2"><input className="field" type="number" min={1} max={120} step={1} value={draft.leaseMonths} onChange={(event) => updateDraft((current) => ({ ...current, leaseMonths: event.target.value, dirty: true }))} /><span>months</span></span><span className="text-xs text-[var(--muted)]">Enter a whole number from 1 to 120.</span></label></>}

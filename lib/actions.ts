@@ -113,7 +113,7 @@ export async function saveReview(input: {
 }) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: "Sign in to publish your review." };
+  if (!user && input.reviewId) return { error: "Sign in to edit your review." };
   if (!Number.isInteger(input.rating) || input.rating < 0 || input.rating > 5) return { error: "Choose a rating from 0 to 5." };
   if (input.kind !== "stay" && input.rating === 0 && input.body.trim().length < 10) return { error: "A zero-star review needs at least 10 characters." };
   if (input.kind === "lease" && input.leaseMonths !== null && (!Number.isInteger(input.leaseMonths) || input.leaseMonths < 1 || input.leaseMonths > 120)) return { error: "Enter a lease length from 1 to 120 months." };
@@ -123,7 +123,7 @@ export async function saveReview(input: {
 
   const values = {
     subject_id: input.subjectId,
-    user_id: user.id,
+    user_id: user?.id ?? null,
     rating: input.rating,
     body: input.body.trim() || null,
     visit_date: input.visitDate || null,
@@ -139,6 +139,7 @@ export async function saveReview(input: {
   };
   let reviewId = input.reviewId;
   if (reviewId) {
+    if (!user) return { error: "Sign in to edit your review." };
     const { error } = await supabase.from("reviews").update(values).eq("id", reviewId).eq("user_id", user.id);
     if (error) return { error: error.message };
     const { error: tagDeleteError } = await supabase.from("review_tags").delete().eq("review_id", reviewId);
@@ -146,7 +147,7 @@ export async function saveReview(input: {
   } else {
     const { data, error } = await supabase.from("reviews").insert(values).select("id").single();
     if (error) {
-      if (error.code === "23505") {
+      if (error.code === "23505" && user) {
         const { data: existing } = await supabase.from("reviews").select("id").eq("subject_id", input.subjectId).eq("user_id", user.id).maybeSingle();
         return { error: "You already reviewed this. Edit your review instead?", duplicateReviewId: existing?.id };
       }
