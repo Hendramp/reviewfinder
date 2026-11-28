@@ -12,7 +12,7 @@ export default async function Nav() {
     : { data: null };
   const isAdmin = profile?.is_admin === true;
   return <>
-    <header className="border-b border-[var(--line)] bg-[var(--paper)]">
+    <header className="site-header border-b border-[var(--line)] bg-[var(--paper)]">
       <div className="nav-container page-shell flex min-h-16 items-center justify-between gap-5">
         <Link href="/" aria-label="Unfilteredpillowtalk home" className="flex min-h-11 items-center font-semibold tracking-tight no-underline"><span className="grid size-9 shrink-0 place-items-center rounded-md bg-[var(--accent)] text-xs font-extrabold tracking-tight text-white">UP</span></Link>
         <MobileNavigation profileHref={profileHref} signedIn={Boolean(user)} isAdmin={isAdmin} />

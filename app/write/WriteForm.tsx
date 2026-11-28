@@ -423,10 +423,10 @@ export default function WriteForm({ input = "", initialSubject, initialReview, i
     updateDraft((current) => ({ ...current, photos: current.photos.filter((item) => item.id !== photo.id), dirty: true }));
   }
 
-  return <div className="mx-auto max-w-3xl">
+  return <div className="write-form mx-auto max-w-3xl">
     {published ? <div role="status" className="review-published rounded border border-[var(--border)] bg-[var(--surface)] p-8 text-center"><p className="eyebrow">Review published</p><p className="serif mt-2 text-2xl">Thank you for sharing your experience.</p></div> : <>
-      <div className="mb-7 flex items-end justify-between"><div><p className="eyebrow">{initialReview ? "Edit review" : "New review"}</p><h1 className="serif mt-1 text-4xl">{initialReview ? "Make it yours." : "Tell the whole story."}</h1></div><span className="text-xs text-[var(--muted)]">Step {step} of 3</span></div>
-      <div className="mb-8 grid grid-cols-3 border-b border-[var(--line)]">{stepTitles.map((title, index) => <div key={title} className={`border-b-2 pb-3 text-xs ${step === index + 1 ? "border-[var(--green)] font-bold text-[var(--green)]" : "border-transparent text-[var(--muted)]"}`}>{title}</div>)}</div>
+      <div className="write-heading mb-7 flex items-end justify-between"><div><p className="eyebrow">{initialReview ? "Edit review" : "New review"}</p><h1 className="serif mt-1 text-4xl">{initialReview ? "Make it yours." : "Tell the whole story."}</h1></div><span className="text-xs text-[var(--muted)]">Step {step} of 3</span></div>
+      <div className="write-progress mb-8 grid grid-cols-3 border-b border-[var(--line)]">{stepTitles.map((title, index) => <div key={title} aria-current={step === index + 1 ? "step" : undefined} className={`border-b-2 pb-3 text-xs ${step === index + 1 ? "border-[var(--green)] font-bold text-[var(--green)]" : "border-transparent text-[var(--muted)]"}`}>{title}</div>)}</div>
       {step === 1 && <form onSubmit={identify} className="grid gap-5 fade-in">
         <fieldset><legend className="mb-2 text-sm font-semibold">What are you reviewing?</legend><div className="flex flex-wrap gap-2">{kinds.map((item) => <button key={item.value} type="button" onClick={() => { setMatches([]); updateDraft((current) => ({ ...current, kind: item.value, subjectId: null, newSubject: null, campusStatus: item.value === current.kind ? current.campusStatus : null, dirty: true })); }} aria-pressed={draft.kind === item.value} className={`min-h-11 rounded-full border px-4 py-2 text-sm ${draft.kind === item.value ? "border-[var(--green)] bg-[var(--green-light)] text-[var(--green)]" : "border-[var(--line)] bg-[var(--surface)]"}`}>{item.label}</button>)}</div></fieldset>
         {draft.kind === "stay" ? <>

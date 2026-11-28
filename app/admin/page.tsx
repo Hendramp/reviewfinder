@@ -85,10 +85,10 @@ export default async function AdminPage() {
   const reporterById = new Map((reportersResult?.data ?? []).map((reporter) => [reporter.id, reporter]));
   const noContentVisible = reviewCount.count === 0 && subjectCount.count === 0;
 
-  return <div className="page-shell min-h-[70vh] py-10">
+  return <div className="page-shell admin-page min-h-[70vh] py-10">
     <p className="eyebrow">Admin</p>
     <h1 className="serif mt-2 text-4xl">Moderation</h1>
-    <section aria-label="Site counts" className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <section aria-label="Site counts" className="admin-stats mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
       {[["Open reports", openReportsCount.count], ["Total reviews", reviewCount.count], ["Total subjects", subjectCount.count]].map(([label, count]) =>
         <div key={label} className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-4"><p className="text-sm text-[var(--muted)]">{label}</p><p className="serif mt-1 text-3xl">{count}</p></div>)}
     </section>
@@ -104,7 +104,7 @@ export default async function AdminPage() {
         const reporterName = reporter?.display_name || (reporter?.username ? `@${reporter.username}` : `User ${report.reporter_id.slice(0, 8)}`);
         const reviewName = subject?.display_name ?? "the reported review";
         const reviewHref = review && subject ? `/s/${subject.id}#review-${review.id}` : review ? `/admin#recent-review-${review.id}` : null;
-        return <article key={report.id} className="border-b border-[var(--line)] py-6">
+        return <article key={report.id} className="admin-report border-b border-[var(--line)] py-6">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
             <div>
               <p className="eyebrow">{report.reason.replaceAll("_", " ")}</p>
@@ -128,7 +128,7 @@ export default async function AdminPage() {
         {recentReviews.length ? recentReviews.map((review) => {
           const subject = subjectById.get(review.subject_id);
           const reviewName = subject?.display_name ?? "an unnamed place";
-          return <article id={`recent-review-${review.id}`} key={review.id} className="flex flex-col justify-between gap-4 border-b border-[var(--line)] py-5 sm:flex-row sm:items-center">
+          return <article id={`recent-review-${review.id}`} key={review.id} className="admin-recent-review flex flex-col justify-between gap-4 border-b border-[var(--line)] py-5 sm:flex-row sm:items-center">
             <div className="min-w-0">
               <p className="text-sm font-semibold">{reviewName} <span className="font-normal text-[var(--muted)]">· {review.rating} stars · {new Date(review.created_at).toLocaleDateString()}</span></p>
               <p className="mt-1 line-clamp-2 whitespace-pre-wrap text-sm text-[var(--muted)]">{review.body || "No written review text."}</p>

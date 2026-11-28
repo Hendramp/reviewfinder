@@ -11,5 +11,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body><Nav /><main>{children}</main><footer className="page-shell border-t border-[var(--line)] py-7 text-xs text-[var(--muted)]">Independent reviews, grounded in real visits.</footer></body></html>;
+  return <html lang="en"><body><Nav /><main>{children}</main><footer className="site-footer page-shell border-t border-[var(--line)] py-7 text-xs text-[var(--muted)]">Independent reviews, grounded in real visits.</footer></body></html>;
 }
