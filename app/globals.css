@@ -2,18 +2,18 @@
 
 :root {
   color-scheme: light;
-  --bg: #F5F5EF;
-  --surface: #FFFFFF;
-  --ink: #202722;
-  --muted: #68736B;
-  --accent: #315C4B;
-  --accent-soft: #E8F0EB;
-  --earth: #A56F50;
-  --earth-soft: #F3E9DF;
-  --border: #DFE6E0;
+  --bg: #F6EFE6;
+  --surface: #FFFAF3;
+  --ink: #342B25;
+  --muted: #796C61;
+  --accent: #A65F43;
+  --accent-soft: #F3E1D5;
+  --earth: #B8874A;
+  --earth-soft: #F5EAD6;
+  --border: #E7D9C9;
   --danger: #B91C1C;
-  --success: #287653;
-  --paper: #FFFFFF;
+  --success: #72805A;
+  --paper: #FFFAF3;
   --line: var(--border);
   --green: var(--accent);
   --green-light: var(--accent-soft);

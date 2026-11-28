@@ -14,7 +14,7 @@ export default async function Nav() {
   return <>
     <header className="border-b border-[var(--line)] bg-[var(--paper)]">
       <div className="nav-container page-shell flex min-h-16 items-center justify-between gap-5">
-        <Link href="/" className="flex min-h-11 items-center gap-2 font-semibold tracking-tight no-underline"><span className="grid size-8 shrink-0 place-items-center rounded-md bg-[var(--accent)] text-sm font-bold text-white">U</span><span className="serif text-base sm:text-lg">Unfilteredpillowtalk</span></Link>
+        <Link href="/" aria-label="Unfilteredpillowtalk home" className="flex min-h-11 items-center font-semibold tracking-tight no-underline"><span className="grid size-9 shrink-0 place-items-center rounded-md bg-[var(--accent)] text-xs font-extrabold tracking-tight text-white">UP</span></Link>
         <MobileNavigation profileHref={profileHref} signedIn={Boolean(user)} isAdmin={isAdmin} />
         <nav className="desktop-nav flex flex-wrap items-center gap-x-4 gap-y-2 text-sm" aria-label="Main navigation">
           <Link className="min-h-11 content-center text-[var(--muted)] transition-colors hover:text-[var(--accent)]" href="/">Home</Link>

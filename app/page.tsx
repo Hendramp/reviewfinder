@@ -7,7 +7,7 @@ import type { Media, Subject, SubjectKind } from "@/lib/types";
 type Params = Promise<{ q?: string }>;
 const categories = [
   { label: "Stays", slug: "stays", description: "Airbnb, Vrbo, and Furnished Finder" },
-  { label: "Hotels", slug: "hotels", description: "Hotels, honestly reviewed" },
+  { label: "Hotels", slug: "hotels", description: "See the reviews they like to hide" },
   { label: "Leases", slug: "leases", description: "Apartments for any term length" },
   { label: "Colleges & Universities", slug: "colleges", description: "Campus dorm halls and campus apartments" },
 ];
@@ -60,7 +60,7 @@ export default async function Home({ searchParams }: { searchParams: Params }) {
           <ul className="mt-5 grid gap-3">
             <li><span className="hero-detail-icon" aria-hidden="true">↗</span><span><strong>Go to the source</strong><small>Every place links to its original listing.</small></span></li>
             <li><span className="hero-detail-icon" aria-hidden="true">▧</span><span><strong>See the real space</strong><small>Reviews can include photos from the visit.</small></span></li>
-            <li><span className="hero-detail-icon" aria-hidden="true">0–5</span><span><strong>Room for the whole story</strong><small>Good, bad, and everything between.</small></span></li>
+            <li><span className="hero-detail-icon" aria-hidden="true">0–5</span><span><strong>Room for the true experience</strong><small>Good, bad, and everything between.</small></span></li>
           </ul>
         </aside>
       </div>
