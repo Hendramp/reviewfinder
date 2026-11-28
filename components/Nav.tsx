@@ -18,7 +18,7 @@ export default async function Nav() {
         <MobileNavigation profileHref={profileHref} signedIn={Boolean(user)} isAdmin={isAdmin} />
         <nav className="desktop-nav flex flex-wrap items-center gap-x-4 gap-y-2 text-sm" aria-label="Main navigation">
           <Link className="min-h-11 content-center text-[var(--muted)] transition-colors hover:text-[var(--accent)]" href="/">Home</Link>
-          <Link className="min-h-11 content-center text-[var(--muted)] transition-colors hover:text-[var(--accent)]" href="/browse?category=stays">Browse</Link>
+          <Link className="min-h-11 content-center text-[var(--muted)] transition-colors hover:text-[var(--accent)]" href="/browse">Browse</Link>
           <Link className="min-h-11 content-center text-[var(--muted)] transition-colors hover:text-[var(--accent)]" href="/write">Writing</Link>
           <Link className="min-h-11 content-center text-[var(--muted)] transition-colors hover:text-[var(--accent)]" href="/#search">Search</Link>
           <Link className="min-h-11 content-center text-[var(--muted)] transition-colors hover:text-[var(--accent)]" href={profileHref}>Profile</Link>

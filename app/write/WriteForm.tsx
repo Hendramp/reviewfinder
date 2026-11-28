@@ -402,7 +402,7 @@ export default function WriteForm({ input = "", initialSubject, initialReview, i
     setBusy(false);
   }
 
-  const stepTitles = ["Identify", "Rating", "Photos & Details"];
+  const stepTitles = ["Identify", "Rating", "Optional photos and details"];
   const hasZip = /\b\d{5}(-\d{4})?\b/.test(draft.address);
   const leaseMonthsValid = draft.kind !== "lease" || !draft.leaseMonths.trim() || (Number.isInteger(Number(draft.leaseMonths)) && Number(draft.leaseMonths) >= 1 && Number(draft.leaseMonths) <= 120);
   const stayNightsValid = draft.kind !== "hotel" || !draft.stayNights.trim() || (Number.isInteger(Number(draft.stayNights)) && Number(draft.stayNights) >= 1);

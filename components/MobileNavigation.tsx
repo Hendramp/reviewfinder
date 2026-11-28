@@ -14,7 +14,7 @@ export default function MobileNavigation({ profileHref, signedIn, isAdmin }: { p
     </button>
     {open && <nav id="mobile-menu" className="mobile-menu" aria-label="Mobile navigation">
       <Link href="/" onClick={close}>Home</Link>
-      <Link href="/browse?category=stays" onClick={close}>Browse</Link>
+      <Link href="/browse" onClick={close}>Browse</Link>
       <Link href="/write" onClick={close}>Writing</Link>
       <Link href="/#search" onClick={close}>Search</Link>
       <Link href={profileHref} onClick={close}>Profile</Link>
