@@ -124,6 +124,15 @@ export default async function Browse({ searchParams }: { searchParams: Params })
   const mediaByReview = new Map<string, Media[]>();
   for (const photo of media ?? []) mediaByReview.set(photo.review_id, [...(mediaByReview.get(photo.review_id) ?? []), photo]);
   const browseLabel = selectedCategories.length === 1 ? categoryLabels[selectedCategories[0]] : "all places";
+  const latestFeed = selectedCategories.length === categorySlugs.length;
+  const feedTitle = latestFeed
+    ? "Latest field notes"
+    : selectedCategories.length === 0
+      ? "Choose a place type"
+      : selectedCategories.length === 1
+        ? `Reviews for ${categoryLabels[selectedCategories[0]]}`
+        : "Reviews for selected categories";
+  const hasAdditionalFilters = Boolean(searchTerm || term || housing || campus || params.place_type || params.zeros === "true");
 
   return <div className="page-shell min-h-[70vh] py-10 browse-page">
     <div className="browse-heading"><p className="eyebrow">The places, honestly reviewed</p><h1 className="serif mt-2 text-4xl">Browse {browseLabel}</h1><p className="mt-2 text-sm text-[var(--muted)]">Take your time. You can read everything without an account.</p></div>
@@ -141,10 +150,16 @@ export default async function Browse({ searchParams }: { searchParams: Params })
         />
       </aside>
       <div className="browse-feed">
-        <div className="browse-feed-heading"><div><p className="eyebrow">The review journal</p><h2 className="serif mt-2 text-3xl sm:text-4xl">Latest field notes</h2></div><p className="max-w-sm text-sm leading-6 text-[var(--muted)]">Firsthand stories from the places people stay, live, and study.</p></div>
+        <div className="browse-feed-heading"><div><p className="eyebrow">{latestFeed ? "The review journal" : "Reviews by place type"}</p><h2 className="serif mt-2 text-3xl sm:text-4xl">{feedTitle}</h2></div><p className="max-w-sm text-sm leading-6 text-[var(--muted)]">{latestFeed ? "Firsthand stories from the places people stay, live, and study." : selectedCategories.length ? "Firsthand stories from the types of places you selected." : "Select one or more place types to explore their reviews."}</p></div>
         {searchError && <p role="alert" className="mt-4 text-sm text-[var(--accent)]">Could not load places: {searchError}</p>}
         {reviewError && <p role="alert" className="mt-4 text-sm text-[var(--accent)]">Could not load reviews: {reviewError}</p>}
-        {visibleReviews.length ? <div className="browse-review-list grid gap-5">{visibleReviews.map((review) => <ReviewCard key={review.id} review={review} subject={subjectsById.get(review.subject_id)} photos={(mediaByReview.get(review.id) ?? []).slice(0, 1)} bodyLimit={420} editorial />)}</div> : searchError || reviewError ? null : <div className="empty-state mt-6"><p className="eyebrow">A lovely place to begin</p><p className="serif mt-1 text-3xl">{searchTerm || selectedCategories.length === 0 ? "No matching places yet." : "No reviews here yet. Be the first."}</p><p className="mt-2 max-w-lg text-sm leading-6 text-[var(--muted)]">The best recommendations start with one person taking the time to share what it was really like.</p><Link className="button mt-5" href="/write">Write the first review <span aria-hidden="true">↗</span></Link></div>}
+        {visibleReviews.length ? <div className="browse-review-list grid gap-5">{visibleReviews.map((review) => <ReviewCard key={review.id} review={review} subject={subjectsById.get(review.subject_id)} photos={(mediaByReview.get(review.id) ?? []).slice(0, 1)} bodyLimit={420} editorial />)}</div> : searchError || reviewError ? null : selectedCategories.length === 0 ? <div className="empty-state mt-6"><p className="eyebrow">Choose a place type</p><p className="serif mt-1 text-3xl">Select a category to see its reviews.</p></div> : <div className="empty-state mt-6">
+          {!latestFeed && <svg className="mb-3 text-[var(--earth)]" width="36" height="36" viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M20 34V18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /><path d="M20 25C12.8 25 8 20.8 8 13.5c7.4 0 12 3.9 12 11.5Z" fill="currentColor" fillOpacity=".2" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><path d="M20 19C20 11.8 24.7 7 32 7c0 7.4-4.4 12-12 12Z" fill="currentColor" fillOpacity=".2" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><path d="M12 34h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>}
+          <p className="eyebrow">{latestFeed ? "A lovely place to begin" : "A place for your story"}</p>
+          <p className="serif mt-1 text-3xl">{hasAdditionalFilters ? "No reviews match these filters yet." : latestFeed || searchTerm ? "No matching reviews yet." : selectedCategories.length === 1 ? "Be the first to write one for this category." : "Be the first to write a review for these categories."}</p>
+          <p className="mt-2 max-w-lg text-sm leading-6 text-[var(--muted)]">The best recommendations start with one person taking the time to share what it was really like.</p>
+          <Link className="button mt-5" href="/write">Write the first review <span aria-hidden="true">↗</span></Link>
+        </div>}
       </div>
     </section>
   </div>;

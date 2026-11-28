@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 type Category = { label: string; value: string };
 type Props = {
@@ -17,15 +17,17 @@ type Props = {
 export default function BrowseFilters({ categories, selectedCategories: initialCategories, searchValue, placeType, term, housing: initialHousing, campus, zeros }: Props) {
   const [selectedCategories, setSelectedCategories] = useState(initialCategories);
   const [housing, setHousing] = useState(initialHousing);
+  const formRef = useRef<HTMLFormElement>(null);
   const collegesSelected = selectedCategories.includes("colleges");
 
   function toggleCategory(category: string, checked: boolean) {
     setSelectedCategories((current) => checked
       ? [...current, category]
       : current.filter((value) => value !== category));
+    queueMicrotask(() => formRef.current?.requestSubmit());
   }
 
-  return <form className="browse-filters" method="get">
+  return <form ref={formRef} className="browse-filters" method="get">
     <input type="hidden" name="category_filters" value="1" />
     <fieldset className="browse-category-filter">
       <legend className="eyebrow">Find your kind of place.</legend>
